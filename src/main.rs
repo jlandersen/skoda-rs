@@ -10,6 +10,7 @@ Commands:
   vehicle --vin=VIN            Show all available vehicle data
   charging --vin=VIN           Show charging status
   ac --vin=VIN                 Show air-conditioning status
+  operations --vin=VIN         Show remote operations the vehicle supports
 
 Environment variables:
   SKODA_API_KEY                API key created in the MySkoda app
@@ -28,6 +29,7 @@ fn main() -> ExitCode {
         "vehicle" | "info" => run(rest, "vehicle", |client, vin| client.vehicle(vin, &[])),
         "charging" => run(rest, "charging", Client::charging),
         "ac" => run(rest, "air conditioning", Client::air_conditioning),
+        "operations" => run(rest, "operations", Client::operations),
         "help" | "-h" | "--help" => {
             eprint!("{USAGE}");
             return ExitCode::SUCCESS;

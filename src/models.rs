@@ -29,6 +29,10 @@ pub struct Vehicle {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub odometer: Option<Odometer>,
+    /// Remote operations the vehicle supports. Omitted, with an
+    /// `OPERATIONS_UNAVAILABLE` error, when they could not be determined.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub operations: Option<Vec<VehicleOperation>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parking_position: Option<ParkingPosition>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -247,6 +251,10 @@ pub struct ChargingStatus {
     pub battery: Option<ChargingBattery>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub charge_power_in_kw: Option<f64>,
+    /// Set only when `state` is `CHARGING_ERROR` and the vehicle reports a cause.
+    /// See [`charging_error_reason`](crate::charging_error_reason).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub charging_error_reason: Option<String>,
     /// See [`charge_type`](crate::charge_type).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub charge_type: Option<String>,
@@ -254,9 +262,17 @@ pub struct ChargingStatus {
     pub charging_rate_in_kilometers_per_hour: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fully_charged_at: Option<String>,
+    /// See [`plug_connection_state`](crate::plug_connection_state).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plug_connection_state: Option<String>,
+    /// See [`plug_lock_state`](crate::plug_lock_state).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plug_lock_state: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remaining_time_to_fully_charged_in_minutes: Option<i32>,
-    /// See [`charging_state`](crate::charging_state).
+    /// See [`charging_state`](crate::charging_state). Omitted when the vehicle
+    /// reports a combination with no published name: treat that as unknown, and
+    /// read `plug_connection_state` to tell whether the cable is plugged in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
 }
@@ -368,6 +384,27 @@ pub struct CurrentVehiclePositionProfile {
     pub next_charging_time: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target_state_of_charge_in_percent: Option<i32>,
+}
+
+/// A remote operation the vehicle supports. A listed operation may still be
+/// rejected, for example while the vehicle is in workshop mode.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct VehicleOperation {
+    /// See [`operation`](crate::operation).
+    pub name: String,
+    /// Whether a request for the operation must carry the user's S-PIN.
+    pub requires_spin: bool,
+    /// Request fields of the operation that this vehicle supports.
+    pub vehicle_dependent_parameters: Vec<VehicleDependentParameter>,
+}
+
+/// A request field of an operation that the vehicle supports.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct VehicleDependentParameter {
+    /// See [`vehicle_dependent_parameter`](crate::vehicle_dependent_parameter).
+    pub name: String,
 }
 
 /// An RFC 9457 error response from the public API.

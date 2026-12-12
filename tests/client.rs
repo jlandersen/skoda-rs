@@ -3,7 +3,10 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use skoda::{Client, Error, Include, air_conditioning_state, charging_state, vehicle_error};
+use skoda::{
+    Client, Error, Include, air_conditioning_state, charging_error_reason, charging_state,
+    operation, plug_connection_state, plug_lock_state, vehicle_dependent_parameter, vehicle_error,
+};
 
 const TEST_VIN: &str = "TMBJB9NY6RF123456";
 
@@ -135,7 +138,10 @@ const FULL_VEHICLE: &str = r#"{
         "charging": {
             "isVehicleInSavedLocation": true,
             "status": {
-                "state": "CHARGING",
+                "state": "CHARGING_ERROR",
+                "chargingErrorReason": "NO_GRID_VOLTAGE",
+                "plugConnectionState": "CONNECTED",
+                "plugLockState": "LOCKED",
                 "chargeType": "AC",
                 "chargePowerInKw": 11,
                 "remainingTimeToFullyChargedInMinutes": 90,
@@ -168,7 +174,11 @@ const FULL_VEHICLE: &str = r#"{
                 "timers":[{"id":2,"enabled":true,"time":"07:30","type":"RECURRING","recurringOn":["MONDAY","FRIDAY"]}]
             }],
             "currentVehiclePositionProfile":{"id":123456,"name":"Home","targetStateOfChargeInPercent":80,"nextChargingTime":"22:00"}
-        }
+        },
+        "operations": [
+            {"name":"startCharging","requiresSpin":false,"vehicleDependentParameters":[]},
+            {"name":"startAuxiliaryHeating","requiresSpin":true,"vehicleDependentParameters":[{"name":"targetTemperature"},{"name":"startMode"}]}
+        ]
     },
     "errors": [{"type":"RENDER_UNAVAILABLE","description":"The render could not be retrieved."}]
 }"#;
@@ -199,7 +209,7 @@ fn vehicle() {
     );
     assert_eq!(
         request.query(),
-        "include=info%2Cstatus%2CfuelStatus%2Codometer%2CparkingPosition%2CairConditioning%2CauxiliaryHeating%2CactiveVentilation%2Ccharging%2CchargingProfiles"
+        "include=info%2Cstatus%2CfuelStatus%2Codometer%2CparkingPosition%2CairConditioning%2CauxiliaryHeating%2CactiveVentilation%2Ccharging%2CchargingProfiles%2Coperations"
     );
     assert_eq!(request.header("X-API-Key"), Some("test-api-key"));
     assert_eq!(request.header("Authorization"), None);
@@ -211,7 +221,19 @@ fn vehicle() {
     let charging_status = vehicle.charging.as_ref().unwrap().status.as_ref().unwrap();
     assert_eq!(
         charging_status.state.as_deref(),
-        Some(charging_state::CHARGING)
+        Some(charging_state::CHARGING_ERROR)
+    );
+    assert_eq!(
+        charging_status.charging_error_reason.as_deref(),
+        Some(charging_error_reason::NO_GRID_VOLTAGE)
+    );
+    assert_eq!(
+        charging_status.plug_connection_state.as_deref(),
+        Some(plug_connection_state::CONNECTED)
+    );
+    assert_eq!(
+        charging_status.plug_lock_state.as_deref(),
+        Some(plug_lock_state::LOCKED)
     );
     assert_eq!(charging_status.charge_power_in_kw, Some(11.0));
     assert_eq!(
@@ -273,6 +295,15 @@ fn vehicle() {
         Some(&["MONDAY".to_owned(), "FRIDAY".to_owned()][..])
     );
 
+    let operations = vehicle.operations.as_ref().unwrap();
+    assert_eq!(operations.len(), 2);
+    assert_eq!(operations[1].name, operation::START_AUXILIARY_HEATING);
+    assert!(operations[1].requires_spin);
+    assert_eq!(
+        operations[1].vehicle_dependent_parameters[1].name,
+        vehicle_dependent_parameter::START_MODE
+    );
+
     assert_eq!(response.errors.len(), 1);
     assert_eq!(response.errors[0].r#type, vehicle_error::RENDER_UNAVAILABLE);
 
@@ -299,6 +330,10 @@ fn vehicle_round_trips_to_api_json() {
         expected["vehicle"]["chargingProfiles"]
     );
     assert_eq!(actual["vehicle"]["status"], expected["vehicle"]["status"]);
+    assert_eq!(
+        actual["vehicle"]["operations"],
+        expected["vehicle"]["operations"]
+    );
     assert_eq!(actual["errors"], expected["errors"]);
 }
 
@@ -417,6 +452,9 @@ fn convenience_reads() {
         "include=airConditioning" => Response::json(
             r#"{"vehicle":{"vin":"TMBJB9NY6RF123456","airConditioning":{"state":"OFF"}}}"#,
         ),
+        "include=operations" => Response::json(
+            r#"{"vehicle":{"vin":"TMBJB9NY6RF123456","operations":[{"name":"stopCharging","requiresSpin":false,"vehicleDependentParameters":[]}]}}"#,
+        ),
         query => panic!("unexpected query {query:?}"),
     });
     let client = server.client();
@@ -429,6 +467,10 @@ fn convenience_reads() {
 
     let air_conditioning = client.air_conditioning(TEST_VIN).unwrap();
     assert_eq!(air_conditioning.state, air_conditioning_state::OFF);
+
+    let operations = client.operations(TEST_VIN).unwrap();
+    assert_eq!(operations.len(), 1);
+    assert_eq!(operations[0].name, operation::STOP_CHARGING);
 }
 
 #[test]

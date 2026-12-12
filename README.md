@@ -3,7 +3,7 @@
 A Rust client and CLI for the official [MySkoda Public API](https://public.api.connect.skoda-auto.cz/docs). The crate is named `skoda`. It is a port of [go-skoda](https://github.com/jlandersen/go-skoda) and has the same scope.
 
 - API-key authentication. Redirects are never followed, so the key cannot be sent to another host.
-- Full vehicle state: doors, windows, lights, fuel, odometer, parking position, climate, charging, and charging profiles.
+- Full vehicle state: doors, windows, lights, fuel, odometer, parking position, climate, charging, charging profiles, and supported remote operations.
 - Selective reads through the `include` parameter.
 - Partial-data errors and API-key/rate-limit response headers.
 - Read-only. It does not send vehicle commands.
@@ -55,7 +55,7 @@ fn main() -> Result<(), skoda::Error> {
 
 Pass an empty slice to request all supported data. The API currently permits 20 requests per hour for each key. Read `response.metadata` instead of assuming that limit.
 
-`Client::charging` and `Client::air_conditioning` request only their section and return `Error::VehicleData` if the API omits it.
+`Client::charging`, `Client::air_conditioning`, and `Client::operations` request only their section and return `Error::VehicleData` if the API omits it.
 
 Enum-like values (charging state, air-conditioning state, partial-data error types) are string constants in modules such as `skoda::charging_state` and `skoda::vehicle_error`. The API adds values over time, so always handle unknown strings.
 
@@ -80,6 +80,7 @@ export SKODA_VIN=TMBJB9NY6RF123456
 skoda vehicle
 skoda charging
 skoda ac --vin=TMBJB9NY6RF123456
+skoda operations
 ```
 
 ## Development

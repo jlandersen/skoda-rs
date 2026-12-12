@@ -11,6 +11,42 @@ pub mod charging_state {
     pub const CHARGING: &str = "CHARGING";
     pub const DISCHARGING: &str = "DISCHARGING";
     pub const CHARGING_INTERRUPTED: &str = "CHARGING_INTERRUPTED";
+    pub const CHARGING_ERROR: &str = "CHARGING_ERROR";
+}
+
+/// Values of [`ChargingStatus::charging_error_reason`](crate::ChargingStatus::charging_error_reason).
+pub mod charging_error_reason {
+    pub const OFF: &str = "OFF";
+    pub const CHARGING_TO_DEPARTURE_TIME_FINISHED: &str = "CHARGING_TO_DEPARTURE_TIME_FINISHED";
+    pub const IMMEDIATELY_CHARGING_FINISHED: &str = "IMMEDIATELY_CHARGING_FINISHED";
+    pub const OPTIMISED_CHARGING_FINISHED: &str = "OPTIMISED_CHARGING_FINISHED";
+    pub const CHARGING_TO_DEPARTURE_TIME_ACTIVE: &str = "CHARGING_TO_DEPARTURE_TIME_ACTIVE";
+    pub const IMMEDIATELY_CHARGING_ACTIVE: &str = "IMMEDIATELY_CHARGING_ACTIVE";
+    pub const OPTIMISED_CHARGING_ACTIVE: &str = "OPTIMISED_CHARGING_ACTIVE";
+    pub const CHARGING_TO_DEPARTURE_TIME_WAITING: &str = "CHARGING_TO_DEPARTURE_TIME_WAITING";
+    pub const OPTIMISED_CHARGING_WAITING: &str = "OPTIMISED_CHARGING_WAITING";
+    pub const NO_GRID_VOLTAGE: &str = "NO_GRID_VOLTAGE";
+    pub const ERROR_LOCK: &str = "ERROR_LOCK";
+    pub const ERROR_CHARGING_SYSTEM: &str = "ERROR_CHARGING_SYSTEM";
+    pub const INITIALIZATION_CHARGING_COMMUNICATION: &str = "INITIALIZATION_CHARGING_COMMUNICATION";
+    pub const IMMEDIATELY_OPTIMISED_CHARGING_ACTIVE: &str = "IMMEDIATELY_OPTIMISED_CHARGING_ACTIVE";
+    pub const IMMEDIATELY_OPTIMISED_CHARGING_FINISHED: &str =
+        "IMMEDIATELY_OPTIMISED_CHARGING_FINISHED";
+    pub const EMERGENCY_CHARGING: &str = "EMERGENCY_CHARGING";
+    pub const CHARGING_INTERRUPT_BY_USER: &str = "CHARGING_INTERRUPT_BY_USER";
+    pub const PLUG_RELEASABLE: &str = "PLUG_RELEASABLE";
+}
+
+/// Values of [`ChargingStatus::plug_connection_state`](crate::ChargingStatus::plug_connection_state).
+pub mod plug_connection_state {
+    pub const CONNECTED: &str = "CONNECTED";
+    pub const DISCONNECTED: &str = "DISCONNECTED";
+}
+
+/// Values of [`ChargingStatus::plug_lock_state`](crate::ChargingStatus::plug_lock_state).
+pub mod plug_lock_state {
+    pub const LOCKED: &str = "LOCKED";
+    pub const UNLOCKED: &str = "UNLOCKED";
 }
 
 /// Values of [`ChargingStatus::charge_type`](crate::ChargingStatus::charge_type).

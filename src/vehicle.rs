@@ -20,10 +20,11 @@ pub enum Include {
     ActiveVentilation,
     Charging,
     ChargingProfiles,
+    Operations,
 }
 
 impl Include {
-    pub const ALL: [Include; 10] = [
+    pub const ALL: [Include; 11] = [
         Include::Info,
         Include::Status,
         Include::FuelStatus,
@@ -34,6 +35,7 @@ impl Include {
         Include::ActiveVentilation,
         Include::Charging,
         Include::ChargingProfiles,
+        Include::Operations,
     ];
 
     /// The value sent in the `include` query parameter.
@@ -49,6 +51,7 @@ impl Include {
             Include::ActiveVentilation => "activeVentilation",
             Include::Charging => "charging",
             Include::ChargingProfiles => "chargingProfiles",
+            Include::Operations => "operations",
         }
     }
 }
@@ -113,6 +116,7 @@ pub mod vehicle_error {
     pub const CHARGING_PROFILES_UNSUPPORTED: &str = "CHARGING_PROFILES_UNSUPPORTED";
     pub const CHARGING_PROFILES_DISABLED: &str = "CHARGING_PROFILES_DISABLED";
     pub const CHARGING_PROFILES_UNAVAILABLE: &str = "CHARGING_PROFILES_UNAVAILABLE";
+    pub const OPERATIONS_UNAVAILABLE: &str = "OPERATIONS_UNAVAILABLE";
 }
 
 /// The vehicle, the partial-data errors returned with it, and response metadata.

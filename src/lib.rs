@@ -27,14 +27,19 @@ mod charging;
 mod client;
 mod error;
 mod models;
+mod operations;
 mod vehicle;
 
 pub use air_conditioning::{
     active_ventilation_state, air_conditioning_state, auxiliary_heating_start_mode,
     auxiliary_heating_state,
 };
-pub use charging::{charge_type, charging_state, charging_timer_type, weekday};
+pub use charging::{
+    charge_type, charging_error_reason, charging_state, charging_timer_type, plug_connection_state,
+    plug_lock_state, weekday,
+};
 pub use client::{Client, ClientBuilder, DEFAULT_BASE_URL, ResponseMetadata};
 pub use error::{ApiError, Error, VehicleDataError};
 pub use models::*;
+pub use operations::{operation, vehicle_dependent_parameter};
 pub use vehicle::{Include, ParseIncludeError, VehicleResponse, vehicle_error};
