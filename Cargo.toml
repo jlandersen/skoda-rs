@@ -1,0 +1,15 @@
+[package]
+name = "skoda"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Read-only client and CLI for the official MySkoda Public API"
+license = "MIT"
+repository = "https://github.com/jlandersen/skoda-rs"
+keywords = ["skoda", "myskoda", "vehicle", "ev"]
+categories = ["api-bindings", "command-line-utilities"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
