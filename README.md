@@ -6,7 +6,8 @@ A Rust client and CLI for the official [MySkoda Public API](https://public.api.c
 - Full vehicle state: doors, windows, lights, fuel, odometer, parking position, climate, charging, charging profiles, and supported remote operations.
 - Selective reads through the `include` parameter.
 - Partial-data errors and API-key/rate-limit response headers.
-- Read-only. It does not send vehicle commands.
+- Charging settings: charge mode, charging limit, charging current, and charging profiles.
+- No start/stop commands. It never starts charging, climate, heating, or ventilation.
 
 The client is blocking and uses [ureq](https://crates.io/crates/ureq) with rustls. The only other dependencies are `serde` and `serde_json`.
 
@@ -59,6 +60,17 @@ Pass an empty slice to request all supported data. The API currently permits 20 
 
 Enum-like values (charging state, air-conditioning state, partial-data error types) are string constants in modules such as `skoda::charging_state` and `skoda::vehicle_error`. The API adds values over time, so always handle unknown strings.
 
+## Changing charging settings
+
+```rust
+let metadata = client.set_charging_limit("TMBJB9NY6RF123456", 80)?;
+println!("requests remaining: {:?}", metadata.rate_limit_remaining);
+```
+
+`set_charge_mode`, `set_charging_limit`, `set_charging_current`, and `update_charging_profile` change the vehicle's charging settings. Each call wakes the vehicle, which drains its 12V battery, and counts against the rate limit. A call returns when the API accepts the request, not when the vehicle has applied it, so read the vehicle again later to confirm.
+
+`set_charging_current` takes a `ChargingCurrent`: either `Level` (see `skoda::charging_current`) or `MaxAmpere`. Which one a vehicle accepts is listed in the `vehicle_dependent_parameters` of its `setChargingCurrent` operation, from `Client::operations`. `update_charging_profile` replaces the whole profile, so start from the profile returned with `Include::ChargingProfiles` and change only what you need.
+
 ## Models
 
 The response models in `src/models.rs` are written by hand from the official schema, pinned in `api/openapi.json`. Timestamps are kept as the ISO 8601 strings the API returns.
@@ -81,6 +93,11 @@ skoda vehicle
 skoda charging
 skoda ac --vin=TMBJB9NY6RF123456
 skoda operations
+
+skoda set-charge-limit --percent=80
+skoda set-charge-mode --mode=MANUAL
+skoda set-charging-current --current=REDUCED
+skoda update-charging-profile --file=profile.json
 ```
 
 ## Development

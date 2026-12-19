@@ -1,10 +1,11 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
 use skoda::{
-    Client, Error, Include, air_conditioning_state, charging_error_reason, charging_state,
+    ChargingCurrent, ChargingProfile, ChargingProfileSettings, Client, Error, Include,
+    air_conditioning_state, charge_mode, charging_current, charging_error_reason, charging_state,
     operation, plug_connection_state, plug_lock_state, vehicle_dependent_parameter, vehicle_error,
 };
 
@@ -15,6 +16,7 @@ struct Request {
     method: String,
     target: String,
     headers: Vec<(String, String)>,
+    body: String,
 }
 
 impl Request {
@@ -81,10 +83,18 @@ impl TestServer {
                     }
                 }
 
+                let length = headers
+                    .iter()
+                    .find(|(name, _)| name.eq_ignore_ascii_case("Content-Length"))
+                    .map_or(0, |(_, value)| value.parse().unwrap());
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
+
                 let request = Request {
                     method,
                     target,
                     headers,
+                    body: String::from_utf8(body).unwrap(),
                 };
                 let response = handler(&request);
                 recorded.lock().unwrap().push(request);
@@ -499,4 +509,120 @@ fn convenience_read_reports_partial_data_error() {
             .to_string()
             .ends_with("charging data was omitted: CHARGING_UNSUPPORTED")
     );
+}
+
+fn accepted() -> Response {
+    Response {
+        status: 202,
+        headers: vec![("RateLimit-Remaining", "17".into())],
+        body: String::new(),
+    }
+}
+
+#[test]
+fn writes() {
+    let profile = ChargingProfile {
+        id: 123456,
+        name: "Home".to_owned(),
+        settings: ChargingProfileSettings {
+            target_state_of_charge_in_percent: Some(90),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    type Write = Box<dyn Fn(&Client) -> Result<skoda::ResponseMetadata, Error>>;
+    let cases: Vec<(Write, &str, &str)> = vec![
+        (
+            Box::new(|c| c.set_charge_mode(TEST_VIN, charge_mode::MANUAL)),
+            "/charging/mode",
+            r#"{"chargeMode":"MANUAL"}"#,
+        ),
+        (
+            Box::new(|c| c.set_charging_limit(TEST_VIN, 80)),
+            "/charging/limit",
+            r#"{"targetStateOfChargeInPercent":80}"#,
+        ),
+        (
+            Box::new(|c| {
+                c.set_charging_current(
+                    TEST_VIN,
+                    &ChargingCurrent::Level(charging_current::REDUCED.to_owned()),
+                )
+            }),
+            "/charging/current",
+            r#"{"chargingCurrent":"REDUCED"}"#,
+        ),
+        (
+            Box::new(|c| c.set_charging_current(TEST_VIN, &ChargingCurrent::MaxAmpere(10))),
+            "/charging/current",
+            r#"{"maxChargingCurrentAmpere":10}"#,
+        ),
+        (
+            Box::new(move |c| c.update_charging_profile(TEST_VIN, &profile)),
+            "/charging-profiles/123456",
+            r#"{"id":123456,"name":"Home","preferredChargingTimes":[],"settings":{"targetStateOfChargeInPercent":90},"timers":[]}"#,
+        ),
+    ];
+
+    for (call, path, body) in cases {
+        let server = TestServer::start(|_| accepted());
+        let metadata = call(&server.client()).unwrap();
+        assert_eq!(metadata.rate_limit_remaining.as_deref(), Some("17"));
+
+        let requests = server.requests();
+        assert_eq!(requests.len(), 1);
+        let request = &requests[0];
+        assert_eq!(request.method, "PUT");
+        assert_eq!(request.target, format!("/api/v1/vehicles/{TEST_VIN}{path}"));
+        assert_eq!(request.header("X-API-Key"), Some("test-api-key"));
+        assert_eq!(request.header("Content-Type"), Some("application/json"));
+        let got: serde_json::Value = serde_json::from_str(&request.body).unwrap();
+        let want: serde_json::Value = serde_json::from_str(body).unwrap();
+        assert_eq!(got, want, "{path}");
+    }
+}
+
+#[test]
+fn write_rejected_by_vehicle() {
+    let server = TestServer::start(|_| {
+        Response {
+        status: 422,
+        headers: vec![("Content-Type", "application/problem+json".into())],
+        body: r#"{"type":"https://public.api.connect.skoda-auto.cz/problems/operation-not-supported","title":"Unprocessable Entity","status":422,"detail":"The vehicle does not support the operation."}"#.to_owned(),
+    }
+    });
+
+    let err = server
+        .client()
+        .set_charging_limit(TEST_VIN, 80)
+        .unwrap_err();
+    assert!(err.to_string().contains("does not support the operation"));
+    let Error::Api(api_err) = err else {
+        panic!("error = {err:?}, want Error::Api");
+    };
+    assert_eq!(api_err.status, 422);
+}
+
+#[test]
+fn writes_validate_request() {
+    let server = TestServer::start(|_| accepted());
+    let client = server.client();
+
+    assert!(matches!(
+        client.set_charge_mode("123", charge_mode::MANUAL),
+        Err(Error::InvalidVin)
+    ));
+    assert!(matches!(
+        client.set_charge_mode(TEST_VIN, ""),
+        Err(Error::InvalidRequest(_))
+    ));
+    for percent in [0, 101] {
+        let err = client.set_charging_limit(TEST_VIN, percent).unwrap_err();
+        assert!(err.to_string().contains("between 1 and 100"));
+    }
+    assert!(matches!(
+        client.set_charging_current(TEST_VIN, &ChargingCurrent::Level(String::new())),
+        Err(Error::InvalidRequest(_))
+    ));
+    assert!(server.requests().is_empty());
 }

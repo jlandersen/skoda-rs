@@ -14,11 +14,15 @@ pub enum Error {
     InvalidBaseUrl(String),
     /// The VIN did not contain exactly 17 characters.
     InvalidVin,
+    /// A request argument was rejected before anything was sent.
+    InvalidRequest(String),
     /// The request could not be sent or the response could not be read.
     Transport(Box<ureq::Error>),
     /// The response body was not the expected JSON.
     Decode(serde_json::Error),
-    /// The API responded with a status other than 200.
+    /// The request body could not be encoded as JSON.
+    Encode(serde_json::Error),
+    /// The API responded with an unexpected status.
     Api(Box<ApiError>),
     /// A requested response section was omitted.
     VehicleData(VehicleDataError),
@@ -31,7 +35,9 @@ impl fmt::Display for Error {
             Error::InvalidBaseUrl(url) => write!(f, "invalid base URL {url:?}"),
             Error::InvalidVin => f.write_str("VIN must contain exactly 17 characters"),
             Error::Transport(err) => write!(f, "sending request: {err}"),
+            Error::InvalidRequest(message) => f.write_str(message),
             Error::Decode(err) => write!(f, "decoding response: {err}"),
+            Error::Encode(err) => write!(f, "encoding request: {err}"),
             Error::Api(err) => err.fmt(f),
             Error::VehicleData(err) => err.fmt(f),
         }
@@ -42,7 +48,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Error::Transport(err) => Some(err.as_ref()),
-            Error::Decode(err) => Some(err),
+            Error::Decode(err) | Error::Encode(err) => Some(err),
             Error::Api(err) => Some(err.as_ref()),
             Error::VehicleData(err) => Some(err),
             _ => None,
@@ -56,7 +62,7 @@ impl From<ureq::Error> for Error {
     }
 }
 
-/// A non-200 response from the public API.
+/// An unexpected response status from the public API.
 #[derive(Debug, Clone)]
 pub struct ApiError {
     pub status: u16,

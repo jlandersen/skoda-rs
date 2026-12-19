@@ -1,9 +1,10 @@
 use std::fmt;
 use std::time::Duration;
 
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use ureq::Agent;
-use ureq::http::HeaderMap;
+use ureq::http::{HeaderMap, Response};
+use ureq::{Agent, Body};
 
 use crate::error::{ApiError, Error};
 
@@ -109,30 +110,62 @@ impl Client {
         path: &str,
     ) -> Result<(T, ResponseMetadata), Error> {
         let url = format!("{}{}", self.base_url, path);
-        let mut response = self
+        let response = self
             .agent
             .get(&url)
-            .header("Accept", "application/json, application/problem+json")
+            .header("Accept", ACCEPT)
             .header("X-API-Key", &self.api_key)
             .call()?;
 
-        let metadata = ResponseMetadata::from_headers(response.headers());
-        let status = response.status().as_u16();
-        let body = response.body_mut().read_to_string()?;
-
-        if status != 200 {
-            return Err(Error::Api(Box::new(ApiError {
-                status,
-                problem: serde_json::from_str(&body).ok(),
-                body,
-                url,
-                metadata,
-            })));
-        }
-
+        let (body, metadata) = finish(response, url, 200)?;
         let value = serde_json::from_str(&body).map_err(Error::Decode)?;
         Ok((value, metadata))
     }
+
+    /// Sends `body` as JSON. Command endpoints answer 202 Accepted with no body:
+    /// the vehicle has been asked to apply the change, not confirmed it.
+    pub(crate) fn put<B: Serialize>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<ResponseMetadata, Error> {
+        let url = format!("{}{}", self.base_url, path);
+        let json = serde_json::to_string(body).map_err(Error::Encode)?;
+        let response = self
+            .agent
+            .put(&url)
+            .header("Accept", ACCEPT)
+            .header("Content-Type", "application/json")
+            .header("X-API-Key", &self.api_key)
+            .send(json)?;
+
+        let (_, metadata) = finish(response, url, 202)?;
+        Ok(metadata)
+    }
+}
+
+const ACCEPT: &str = "application/json, application/problem+json";
+
+/// Reads the response and turns any status other than `expected` into an ApiError.
+fn finish(
+    mut response: Response<Body>,
+    url: String,
+    expected: u16,
+) -> Result<(String, ResponseMetadata), Error> {
+    let metadata = ResponseMetadata::from_headers(response.headers());
+    let status = response.status().as_u16();
+    let body = response.body_mut().read_to_string()?;
+
+    if status != expected {
+        return Err(Error::Api(Box::new(ApiError {
+            status,
+            problem: serde_json::from_str(&body).ok(),
+            body,
+            url,
+            metadata,
+        })));
+    }
+    Ok((body, metadata))
 }
 
 impl fmt::Debug for Client {

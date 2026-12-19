@@ -19,11 +19,14 @@
 //! # Ok::<(), skoda::Error>(())
 //! ```
 //!
-//! The client never sends vehicle commands, and it never follows redirects, so
-//! the API key cannot leak to another host.
+//! Besides reading, the client can change charging settings (see
+//! [`Client::set_charging_limit`] and its siblings). It never sends start/stop
+//! commands, and it never follows redirects, so the API key cannot leak to
+//! another host.
 
 mod air_conditioning;
 mod charging;
+mod charging_settings;
 mod client;
 mod error;
 mod models;
@@ -38,6 +41,7 @@ pub use charging::{
     charge_type, charging_error_reason, charging_state, charging_timer_type, plug_connection_state,
     plug_lock_state, weekday,
 };
+pub use charging_settings::{ChargingCurrent, charge_mode, charging_current};
 pub use client::{Client, ClientBuilder, DEFAULT_BASE_URL, ResponseMetadata};
 pub use error::{ApiError, Error, VehicleDataError};
 pub use models::*;

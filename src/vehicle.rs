@@ -137,11 +137,7 @@ impl Client {
     /// Returns vehicle information and the selected state sections for a VIN.
     /// An empty `includes` requests every section the vehicle supports.
     pub fn vehicle(&self, vin: &str, includes: &[Include]) -> Result<VehicleResponse, Error> {
-        if vin.chars().count() != 17 {
-            return Err(Error::InvalidVin);
-        }
-
-        let mut path = format!("/api/v1/vehicles/{}", escape_path_segment(vin));
+        let mut path = vehicle_path(vin)?;
         if !includes.is_empty() {
             let values: Vec<&str> = includes.iter().map(|include| include.as_str()).collect();
             path.push_str("?include=");
@@ -152,6 +148,14 @@ impl Client {
         response.metadata = metadata;
         Ok(response)
     }
+}
+
+/// Validates the VIN and returns `/api/v1/vehicles/{vin}`.
+pub(crate) fn vehicle_path(vin: &str) -> Result<String, Error> {
+    if vin.chars().count() != 17 {
+        return Err(Error::InvalidVin);
+    }
+    Ok(format!("/api/v1/vehicles/{}", escape_path_segment(vin)))
 }
 
 fn escape_path_segment(segment: &str) -> String {
